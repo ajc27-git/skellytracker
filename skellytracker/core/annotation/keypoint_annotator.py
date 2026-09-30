@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import Literal
 
 import cv2
 import numpy as np
@@ -32,12 +33,27 @@ class StageAnnotationSchema:
     box_color_detected: tuple[int, int, int] = (0, 200, 0)     # detector actually ran this frame
     box_color_reused: tuple[int, int, int] = (0, 140, 255)     # bbox reused/predicted, detector skipped
     box_thickness: int = 2
+    # "confidence" labels the detector score (default); "size" labels the box
+    # size in pixels (a single dimension, since crop boxes are square), which is
+    # what you want when debugging a crop.
+    box_label_format: Literal["confidence", "size"] = "confidence"
+    # Which BoundingBox.source values to draw. Empty = all of them. Lets a
+    # schema draw only real detector boxes ("detection") or only keypoint-derived
+    # crop boxes ("crop") when one stage ends up carrying both.
+    box_sources: tuple[str, ...] = ()
     connection_groups: tuple[ConnectionGroupSchema, ...] = ()
 
 
 @dataclass
 class KeypointAnnotatorConfig:
     stage_schemas: dict[str, StageAnnotationSchema] = field(default_factory=dict)
+    # Extra schemas drawn over a stage in addition to its stage_schemas entry.
+    # Needed when one StageObservation carries things that want separate
+    # styling — e.g. a debug box for a child stage that was folded into its
+    # parent before annotation, so no stage of that name exists any more.
+    # Keypoints/connections are only drawn by the primary schema; entries here
+    # are for extra overlays such as box styles.
+    extra_stage_schemas: dict[str, tuple[StageAnnotationSchema, ...]] = field(default_factory=dict)
     default_keypoint_color: tuple[int, int, int] = (0, 255, 0)
     default_connection_color: tuple[int, int, int] = (0, 200, 0)
     keypoint_radius: int = 4
@@ -74,6 +90,11 @@ class KeypointAnnotator(Annotator):
             schema = self.config.stage_schemas.get(stage_obs.name)
             if schema is not None and schema.draw_boxes and stage_obs.bounding_boxes:
                 self._draw_boxes(image, stage_obs.bounding_boxes, schema, stage_obs.detector_ran)
+            # Extra schemas contribute overlays only (e.g. a debug box), never
+            # keypoints/connections — those belong to the primary schema.
+            for extra in self.config.extra_stage_schemas.get(stage_obs.name, ()):
+                if extra.draw_boxes and stage_obs.bounding_boxes:
+                    self._draw_boxes(image, stage_obs.bounding_boxes, extra, stage_obs.detector_ran)
             if stage_obs.keypoints is not None:
                 self._draw_stage(image, stage_obs.keypoints, schema)
             if stage_obs.children:
@@ -161,10 +182,17 @@ class KeypointAnnotator(Annotator):
     ) -> None:
         color = schema.box_color_detected if detector_ran else schema.box_color_reused
         for box in boxes:
+            if schema.box_sources and box.source not in schema.box_sources:
+                continue
             x1, y1 = int(box.x1), int(box.y1)
             x2, y2 = int(box.x2), int(box.y2)
             cv2.rectangle(image, (x1, y1), (x2, y2), color, schema.box_thickness)
-            label = f"{box.confidence:.2f}"
+            if schema.box_label_format == "size":
+                # One dimension only — keypoint-derived crops are square, so
+                # width and height are the same number.
+                label = f"{abs(x2 - x1)}px"
+            else:
+                label = f"{box.confidence:.2f}"
             (tw, th), _ = cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, 0.5, 1)
             cv2.rectangle(image, (x1, y1 - th - 6), (x1 + tw + 4, y1), color, -1)
             cv2.putText(image, label, (x1 + 2, y1 - 4), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 0, 0), 1)

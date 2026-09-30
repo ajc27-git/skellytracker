@@ -27,6 +27,8 @@ def apply_bbox_ema(
         cy = alpha * prev_cy + (1.0 - alpha) * raw_cy
         w = alpha * prev.width + (1.0 - alpha) * raw_bbox.width
         h = alpha * prev.height + (1.0 - alpha) * raw_bbox.height
-        smooth = BoundingBox.from_center_size(cx, cy, w, h, confidence=raw_bbox.confidence)
+        smooth = BoundingBox.from_center_size(
+            cx, cy, w, h, confidence=raw_bbox.confidence, source=raw_bbox.source
+        )
 
     return smooth, replace(state, smooth_bbox=smooth)

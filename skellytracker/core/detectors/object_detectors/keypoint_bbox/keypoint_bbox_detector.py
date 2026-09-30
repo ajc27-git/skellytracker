@@ -102,7 +102,7 @@ class KeypointBoundingBoxDetector(ObjectDetector):
         cx, cy = center
 
         size = max(self._scale(parent_keypoints), self.config.min_box_size_px)
-        return [BoundingBox.from_center_size(cx, cy, size, size)]
+        return [BoundingBox.from_center_size(cx, cy, size, size, source="crop")]
 
     def _center(self, keypoints: Keypoints) -> tuple[float, float] | None:
         points = []

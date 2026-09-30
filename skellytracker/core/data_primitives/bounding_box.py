@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Literal
 
 import numpy as np
 from numpy.typing import NDArray
@@ -15,6 +16,12 @@ class BoundingBox:
     x2: int | float
     y2: int | float
     confidence: int | float = 1.0
+    # What this box represents. "detection" is an object detector's own output;
+    # "crop" is a region derived from parent keypoints purely to crop a child
+    # stage (see KeypointBoundingBoxDetector) — it carries no detector score.
+    # Annotators can filter on this so a crop box is not drawn, or labelled,
+    # as if it were a detection.
+    source: Literal["detection", "crop"] = "detection"
 
     def __post_init__(self) -> None:
         self.x1 = float(self.x1)
@@ -69,6 +76,7 @@ class BoundingBox:
             x1=cx - hw, y1=cy - hh,
             x2=cx + hw, y2=cy + hh,
             confidence=self.confidence,
+            source=self.source,
         )
 
     def padded(self, px: float) -> BoundingBox:
@@ -77,6 +85,7 @@ class BoundingBox:
             x1=self.x1 - px, y1=self.y1 - px,
             x2=self.x2 + px, y2=self.y2 + px,
             confidence=self.confidence,
+            source=self.source,
         )
 
     def clipped(self, image_height: int, image_width: int) -> BoundingBox:
@@ -97,6 +106,7 @@ class BoundingBox:
             x2=min(max(0.0, self.x2), float(image_width)),
             y2=min(max(0.0, self.y2), float(image_height)),
             confidence=self.confidence,
+            source=self.source,
         )
 
     # ------------------------------------------------------------------
@@ -126,7 +136,9 @@ class BoundingBox:
 
     @staticmethod
     def from_center_size(
-        cx: float, cy: float, width: float, height: float, confidence: float = 1.0
+        cx: float, cy: float, width: float, height: float,
+        confidence: float = 1.0,
+        source: Literal["detection", "crop"] = "detection",
     ) -> BoundingBox:
         return BoundingBox(
             x1=cx - width / 2.0,
@@ -134,4 +146,5 @@ class BoundingBox:
             x2=cx + width / 2.0,
             y2=cy + height / 2.0,
             confidence=confidence,
+            source=source,
         )
