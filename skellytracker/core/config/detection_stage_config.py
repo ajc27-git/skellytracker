@@ -46,6 +46,7 @@ def _restore_detector_config(value, *, keypoint: bool):
     import skellytracker.core.detectors.keypoint_detectors.dlc
     import skellytracker.core.detectors.keypoint_detectors.aruco
     import skellytracker.core.detectors.keypoint_detectors.charuco
+    import skellytracker.core.detectors.keypoint_detectors.color
     import skellytracker.core.detectors.keypoint_detectors.mediapipe
     import skellytracker.core.detectors.keypoint_detectors.rtmw.wholebody.rtmw_wholebody_detector
     import skellytracker.core.detectors.keypoint_detectors.rtmpose

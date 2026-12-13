@@ -94,6 +94,50 @@ def with_charuco_tracker(config: TrackerConfig, board) -> TrackerConfig:
     return result
 
 
+COLOR_STAGE_NAME = "color_markers"
+
+
+def color_tracker_stage(
+    markers,
+    *,
+    use_morphological_ops: bool = True,
+) -> DetectionStageConfig:
+    """Full-frame colour detection beside the pose stage."""
+    from skellytracker.core.detectors.keypoint_detectors.color import (
+        ColorDetectorConfig,
+        ColorMarkerConfig,
+    )
+
+    normalized = tuple(ColorMarkerConfig.model_validate(marker) for marker in markers)
+    if not any(marker.enabled for marker in normalized):
+        raise ValueError("Colour tracking requires at least one enabled marker")
+    return DetectionStageConfig(
+        name=COLOR_STAGE_NAME,
+        keypoint_detectors=[
+            ColorDetectorConfig(
+                markers=list(normalized),
+                use_morphological_ops=use_morphological_ops,
+            )
+        ],
+    )
+
+
+def with_color_tracker(
+    config: TrackerConfig,
+    markers,
+    *,
+    use_morphological_ops: bool = True,
+) -> TrackerConfig:
+    """Append colour marker detection to an existing pose or object tracker."""
+    if any(stage.name == COLOR_STAGE_NAME for stage in config.stages):
+        raise ValueError("Tracker already declares a colour marker stage")
+    result = config.model_copy(deep=True)
+    result.stages.append(
+        color_tracker_stage(markers, use_morphological_ops=use_morphological_ops)
+    )
+    return result
+
+
 def human_tracker_config(
     *, preset: str, model_name: str = "rtmw-x-l_256x192", confidence_threshold: float = 0.4,
     video_fps: float = 30.0, keypoint_bbox_expansion: float = 0.05,
